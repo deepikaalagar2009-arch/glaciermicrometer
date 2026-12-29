@@ -252,7 +252,7 @@
 
   <div id="micrometer-panel">
     <div class="title">
-      <span>Bridge Micrometer</span>
+      <span id="crevasse-label">Crevasse 1 / 3</span>
       <span class="readout" id="bridge-readout">2.00 m</span>
     </div>
     <div class="micrometer-body">
@@ -337,13 +337,14 @@
     // --- Platforms & Crevasses ---
     // Each platform: { x, y, z, w, h, d, isStart }
     const platformDefs = [
-      // Starting Point Platform (broad, safe, with snow cap & camp marker)
+      // Starting Point Platform (z: +5 to -5)
       { x: 0, y: 0, z: 0, w: 10, h: 4, d: 10, isStart: true },
-      // Icy platforms separated by deep crevasses
-      { x: 0, y: 0.2, z: -12, w: 6, h: 4, d: 6 },
-      { x: 4.5, y: 0.8, z: -21, w: 5.5, h: 4, d: 5.5 },
-      { x: -2.5, y: 1.4, z: -29, w: 6, h: 4, d: 6 },
-      { x: 0, y: 2.0, z: -39, w: 8, h: 4, d: 8 }
+      // Platform 2 (z: -9 to -15) -> Crevasse 1 gap = 4.0 m
+      { x: 0, y: 0, z: -12, w: 6, h: 4, d: 6 },
+      // Platform 3 (z: -18 to -24) -> Crevasse 2 gap = 3.0 m
+      { x: 0, y: 0, z: -21, w: 6, h: 4, d: 6 },
+      // Goal Platform 4 (z: -29.5 to -37.5) -> Crevasse 3 gap = 5.5 m
+      { x: 0, y: 0, z: -33.5, w: 8, h: 4, d: 8 }
     ];
 
     const platforms = [];
@@ -393,6 +394,15 @@
     };
     platforms.push(bridgePlatform);
 
+    // --- Multiple Crevasses with Different Bridge Lengths ---
+    const crevasses = [
+      { startZ: -5, gap: 4.0, marbleStartZ: -2.5, goalZ: -10.5 },
+      { startZ: -15, gap: 3.0, marbleStartZ: -12.5, goalZ: -19.5 },
+      { startZ: -24, gap: 5.5, marbleStartZ: -21.5, goalZ: -31.0 }
+    ];
+    let currentCrevasseIdx = 0;
+    const crevasseLabel = document.getElementById('crevasse-label');
+
     let bridgeLength = 2.0; // meters (range: 1.0 to 7.0)
     let thimbleAngle = 0;
     const bridgeReadout = document.getElementById('bridge-readout');
@@ -411,15 +421,16 @@
       if (!tutorialDone && movedLeft && movedRight) {
         tutorialDone = true;
         thimbleDial.classList.remove('highlight');
-        tutorialBanner.innerHTML = '<strong>Nice!</strong>You adjusted the bridge. Cross the crevasse!';
+        tutorialBanner.innerHTML = '<strong>Nice!</strong>Calibrate the bridge for each crevasse!';
         setTimeout(() => tutorialBanner.classList.add('done'), 2200);
       }
       thimbleAngle += deltaAngle;
       bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
+      const c = crevasses[currentCrevasseIdx];
       bridgeMesh.scale.z = bridgeLength;
-      bridgeMesh.position.set(0, 0.12, -5 - bridgeLength / 2);
-      bridgePlatform.minZ = -5 - bridgeLength;
-      bridgePlatform.maxZ = -5;
+      bridgeMesh.position.set(0, 0.12, c.startZ - bridgeLength / 2);
+      bridgePlatform.minZ = c.startZ - bridgeLength;
+      bridgePlatform.maxZ = c.startZ;
       bridgeReadout.textContent = `${bridgeLength.toFixed(2)} m`;
       thimbleKnurl.style.backgroundPositionY = `${thimbleAngle * 1.5}px`;
     }
@@ -582,10 +593,13 @@
     const marbleCountEl = document.getElementById('marble-count');
 
     function resetMarble() {
-      marble.position.copy(marbleStart);
+      const c = crevasses[currentCrevasseIdx];
+      marble.position.set(0, 0.42, c.marbleStartZ);
       marbleVel.set(0, 0, 0);
       marbleRolling = false;
       marbleGoalReached = false;
+      crevasseLabel.textContent = `Crevasse ${currentCrevasseIdx + 1} / ${crevasses.length}`;
+      updateBridge(0);
     }
     function launchMarble() {
       if (marblesTransported >= totalMarbles) return;
@@ -697,13 +711,17 @@
 
       // Update rolling marble
       if (marbleRolling) {
-        const onStart = marble.position.z >= -5 && marble.position.z <= 5;
-        const onBridge = marble.position.z < -5 && marble.position.z >= bridgePlatform.minZ;
-        const onSecond = marble.position.z <= -9 && marble.position.z >= -15;
+        const c = crevasses[currentCrevasseIdx];
+        const onBridge = marble.position.z < c.startZ && marble.position.z >= bridgePlatform.minZ;
+        const onPlatform =
+          (marble.position.z >= -5 && marble.position.z <= 5) ||
+          (marble.position.z <= -9 && marble.position.z >= -15) ||
+          (marble.position.z <= -18 && marble.position.z >= -24) ||
+          (marble.position.z <= -29.5 && marble.position.z >= -37.5);
 
-        if (onStart || onBridge || onSecond) {
+        if (onPlatform || onBridge) {
           marbleVel.y = 0;
-          marble.position.y = onSecond ? 0.62 : 0.42;
+          marble.position.y = 0.42;
         } else {
           marbleVel.y -= 18 * dt;
         }
@@ -711,23 +729,24 @@
         marble.position.addScaledVector(marbleVel, dt);
         marble.rotation.x -= (marbleVel.z * dt) / 0.28;
 
-        if (!marbleGoalReached && marble.position.z <= -10.5 && marble.position.y > 0) {
+        if (!marbleGoalReached && marble.position.z <= c.goalZ && marble.position.y > 0) {
           marbleGoalReached = true;
           marbleRolling = false;
           marblesTransported++;
           marbleCountEl.textContent = `${marblesTransported} / ${totalMarbles}`;
-          if (marblesTransported >= totalMarbles) {
-            showStatus('Tutorial Complete! All 3 marbles transported safely!');
+          if (currentCrevasseIdx < crevasses.length - 1) {
+            showStatus(`Crevasse ${currentCrevasseIdx + 1} cleared! Next gap: ${crevasses[currentCrevasseIdx + 1].gap.toFixed(1)} m`);
+            currentCrevasseIdx++;
+            setTimeout(resetMarble, 900);
+          } else {
+            showStatus('All 3 crevasses cleared! Tutorial Complete!');
             thimbleDial.classList.remove('highlight');
-            tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>All 3 marbles transported safely across the bridge!';
+            tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>All 3 crevasses calibrated &amp; crossed!';
             tutorialBanner.classList.remove('done');
             setTimeout(() => tutorialBanner.classList.add('done'), 3200);
-          } else {
-            showStatus(`Marble ${marblesTransported}/${totalMarbles} crossed safely!`);
-            setTimeout(resetMarble, 800);
           }
         } else if (marble.position.y < -8) {
-          showStatus('Marble fell! Calibrate the bridge and try again.');
+          showStatus(`Marble fell! Calibrate bridge to ~${c.gap.toFixed(1)} m.`);
           resetMarble();
         }
       }
