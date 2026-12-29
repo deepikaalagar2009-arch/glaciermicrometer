@@ -345,17 +345,16 @@
       roughness: 0.9
     });
 
-    // --- Platforms & Crevasses ---
-    // Each platform: { x, y, z, w, h, d, isStart }
+    // --- Large Alpine Icefield with Two Parallel Lanes ---
     const platformDefs = [
-      // Starting Point Platform (z: +5 to -5)
-      { x: 0, y: 0, z: 0, w: 10, h: 4, d: 10, isStart: true },
-      // Platform 2 (z: -9 to -15) -> Crevasse 1 gap = 4.0 m
-      { x: 0, y: 0, z: -12, w: 6, h: 4, d: 6 },
-      // Platform 3 (z: -18 to -24) -> Crevasse 2 gap = 3.0 m
-      { x: 0, y: 0, z: -21, w: 6, h: 4, d: 6 },
-      // Goal Platform 4 (z: -29.5 to -37.5) -> Crevasse 3 gap = 5.5 m
-      { x: 0, y: 0, z: -33.5, w: 8, h: 4, d: 8 }
+      // Starting Icefield (z: +5 to -5, wide 14m)
+      { x: 0, y: 0, z: 0, w: 14, h: 4, d: 10, isStart: true },
+      // Icefield Section 2 (z: -9 to -15) -> Crevasse 1 gap = 4.0 m
+      { x: 0, y: 0, z: -12, w: 12, h: 4, d: 6 },
+      // Moving Icefield Section 3 (z: -18 to -24) -> Crevasse 2 gap = 3.0 m
+      { x: 0, y: 0, z: -21, w: 12, h: 4, d: 6 },
+      // Goal Icefield Section 4 (z: -29.5 to -37.5) -> Crevasse 3 gap = 5.5 m
+      { x: 0, y: 0, z: -33.5, w: 14, h: 4, d: 8 }
     ];
 
     const platforms = [];
@@ -389,6 +388,14 @@
       });
     }
     const movingPlatform = platforms[2]; // Platform 3 oscillates laterally
+
+    // Visual central divider separating the two parallel lanes on the icefield
+    const dividerMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5, roughness: 0.4 });
+    for (const def of platformDefs) {
+      const divider = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, def.d * 0.9), dividerMat);
+      divider.position.set(0, def.y + 0.22, def.z);
+      scene.add(divider);
+    }
 
     // --- Two Separate Narrow Ice Bridges (left x = -1.8, right x = +1.8) ---
     const bridgeMat = new THREE.MeshStandardMaterial({
