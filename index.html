@@ -725,6 +725,7 @@
     let marblesTransported = 0;
     const totalMarbles = 3;
     const marbleCountEl = document.getElementById('marble-count');
+    let autoRollTimer = 5.5;
 
     function resetMarble() {
       const c = crevasses[currentCrevasseIdx];
@@ -961,6 +962,16 @@
       bridgeMeshA.rotation.z = wobble;
       bridgeMeshB.rotation.z = -wobble;
       bridgeMat.color.setHex(unstable ? 0xffb3c1 : 0x7fd4f5);
+
+      // Simultaneous marble movement: auto-launch every 5.5s when idle in Final Alpine Icefield
+      if (interconnectedMode && !levelComplete && marbles.every((m) => !m.rolling && !m.reached)) {
+        autoRollTimer -= dt;
+        if (autoRollTimer <= 0) {
+          autoRollTimer = 5.5;
+          showStatus('Simultaneous marbles launched! Calibrate fast!');
+          launchMarble();
+        }
+      }
 
       // Update both rolling marbles
       const c = crevasses[currentCrevasseIdx];
