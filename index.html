@@ -267,7 +267,7 @@
     </div>
     <div class="micrometer-hint">Drag/Scroll dial or press <kbd>Q</kbd> / <kbd>E</kbd></div>
     <button id="roll-marble-btn" style="margin-top:10px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,209,102,0.45);background:rgba(255,209,102,0.18);color:#ffd166;font-weight:700;font-size:12px;cursor:pointer;">
-      Roll Marble (<kbd>M</kbd>)
+      Roll Marble (<kbd>M</kbd>) &bull; <span id="marble-count">0 / 3</span>
     </button>
   </div>
 
@@ -577,6 +577,9 @@
     const marbleVel = new THREE.Vector3();
     let marbleRolling = false;
     let marbleGoalReached = false;
+    let marblesTransported = 0;
+    const totalMarbles = 3;
+    const marbleCountEl = document.getElementById('marble-count');
 
     function resetMarble() {
       marble.position.copy(marbleStart);
@@ -585,6 +588,7 @@
       marbleGoalReached = false;
     }
     function launchMarble() {
+      if (marblesTransported >= totalMarbles) return;
       resetMarble();
       marbleRolling = true;
       marbleVel.set(0, 0, -4.2);
@@ -710,9 +714,20 @@
         if (!marbleGoalReached && marble.position.z <= -10.5 && marble.position.y > 0) {
           marbleGoalReached = true;
           marbleRolling = false;
-          showStatus('Marble crossed safely!');
+          marblesTransported++;
+          marbleCountEl.textContent = `${marblesTransported} / ${totalMarbles}`;
+          if (marblesTransported >= totalMarbles) {
+            showStatus('Tutorial Complete! All 3 marbles transported safely!');
+            thimbleDial.classList.remove('highlight');
+            tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>All 3 marbles transported safely across the bridge!';
+            tutorialBanner.classList.remove('done');
+            setTimeout(() => tutorialBanner.classList.add('done'), 3200);
+          } else {
+            showStatus(`Marble ${marblesTransported}/${totalMarbles} crossed safely!`);
+            setTimeout(resetMarble, 800);
+          }
         } else if (marble.position.y < -8) {
-          showStatus('Bridge too short! Calibrate with the micrometer.');
+          showStatus('Marble fell! Calibrate the bridge and try again.');
           resetMarble();
         }
       }
