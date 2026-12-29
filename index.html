@@ -371,28 +371,35 @@
         maxX: def.x + def.w / 2,
         minZ: def.z - def.d / 2,
         maxZ: def.z + def.d / 2,
-        topY: def.y + 0.14
+        topY: def.y + 0.14,
+        mesh,
+        cap,
+        baseX: def.x,
+        w: def.w
       });
     }
+    const movingPlatform = platforms[2]; // Platform 3 oscillates laterally
 
-    // --- Two Separate Extendable Narrow Micrometer Bridges (left x = -1.8, right x = +1.8) ---
+    // --- Two Separate Narrow Ice Bridges (left x = -1.8, right x = +1.8) ---
     const bridgeMat = new THREE.MeshStandardMaterial({
-      color: 0xa8dadc,
-      roughness: 0.25,
-      metalness: 0.65
+      color: 0x7fd4f5,
+      roughness: 0.15,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.88
     });
-    const bridgeMeshA = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 1), bridgeMat);
+    const bridgeMeshA = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 1), bridgeMat);
     bridgeMeshA.castShadow = true;
     bridgeMeshA.receiveShadow = true;
     scene.add(bridgeMeshA);
 
-    const bridgeMeshB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 1), bridgeMat);
+    const bridgeMeshB = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 1), bridgeMat);
     bridgeMeshB.castShadow = true;
     bridgeMeshB.receiveShadow = true;
     scene.add(bridgeMeshB);
 
-    const bridgePlatformA = { minX: -2.35, maxX: -1.25, minZ: -7, maxZ: -5, topY: 0.24 };
-    const bridgePlatformB = { minX: 1.25, maxX: 2.35, minZ: -7, maxZ: -5, topY: 0.24 };
+    const bridgePlatformA = { minX: -2.225, maxX: -1.375, minZ: -7, maxZ: -5, topY: 0.24 };
+    const bridgePlatformB = { minX: 1.375, maxX: 2.225, minZ: -7, maxZ: -5, topY: 0.24 };
     platforms.push(bridgePlatformA, bridgePlatformB);
 
     // --- Multiple Crevasses with Different Bridge Lengths ---
@@ -432,15 +439,15 @@
       const c = crevasses[currentCrevasseIdx];
       bridgeMeshA.scale.z = bridgeLength;
       bridgeMeshA.position.set(-1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
-      bridgePlatformA.minX = -2.35 + bridgeOffsetX;
-      bridgePlatformA.maxX = -1.25 + bridgeOffsetX;
+      bridgePlatformA.minX = -2.225 + bridgeOffsetX;
+      bridgePlatformA.maxX = -1.375 + bridgeOffsetX;
       bridgePlatformA.minZ = c.startZ - bridgeLength;
       bridgePlatformA.maxZ = c.startZ;
 
       bridgeMeshB.scale.z = bridgeLength;
       bridgeMeshB.position.set(1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
-      bridgePlatformB.minX = 1.25 + bridgeOffsetX;
-      bridgePlatformB.maxX = 2.35 + bridgeOffsetX;
+      bridgePlatformB.minX = 1.375 + bridgeOffsetX;
+      bridgePlatformB.maxX = 2.225 + bridgeOffsetX;
       bridgePlatformB.minZ = c.startZ - bridgeLength;
       bridgePlatformB.maxZ = c.startZ;
 
@@ -472,6 +479,20 @@
       e.preventDefault();
       updateBridge(e.deltaY < 0 ? 12 : -12);
     }, { passive: false });
+
+    // --- Shearing Snow Cornices (periodically break off into the crevasse) ---
+    const corniceMat = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, roughness: 0.75 });
+    const cornices = [
+      { x: -3.2, y: 0.12, z: -12, w: 1.6, h: 0.35, d: 3.2, timer: 4.0, state: 'intact', velY: 0 },
+      { x: 3.2, y: 0.12, z: -21, w: 1.6, h: 0.35, d: 3.2, timer: 7.0, state: 'intact', velY: 0 }
+    ];
+    for (const co of cornices) {
+      co.mesh = new THREE.Mesh(new THREE.BoxGeometry(co.w, co.h, co.d), corniceMat.clone());
+      co.mesh.position.set(co.x, co.y, co.z);
+      co.mesh.castShadow = true;
+      co.mesh.receiveShadow = true;
+      scene.add(co.mesh);
+    }
 
     // --- Deep Crevasse Walls & Abyssal Floor ---
     // Flanking glacier cliffs to frame the crevasses
@@ -684,6 +705,42 @@
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Animate moving snow platform (Platform 3)
+      const moveOffset = Math.sin(elapsed * 1.1) * 1.6;
+      movingPlatform.mesh.position.x = movingPlatform.baseX + moveOffset;
+      movingPlatform.cap.position.x = movingPlatform.baseX + moveOffset;
+      movingPlatform.minX = movingPlatform.baseX + moveOffset - movingPlatform.w / 2;
+      movingPlatform.maxX = movingPlatform.baseX + moveOffset + movingPlatform.w / 2;
+
+      // Update shearing snow cornices
+      for (const co of cornices) {
+        co.timer -= dt;
+        if (co.state === 'intact') {
+          if (co.timer <= 1.2) {
+            co.mesh.position.x = co.x + Math.sin(elapsed * 45) * 0.06;
+            co.mesh.material.color.setHex(0xffccd5);
+          }
+          if (co.timer <= 0) {
+            co.state = 'falling';
+            co.velY = 0;
+            co.timer = 3.5;
+            showStatus('Snow cornice sheared off!');
+          }
+        } else if (co.state === 'falling') {
+          co.velY -= 18 * dt;
+          co.mesh.position.y += co.velY * dt;
+          co.mesh.rotation.z += 1.4 * dt;
+          if (co.timer <= 0) {
+            co.state = 'intact';
+            co.timer = 6.0;
+            co.mesh.position.set(co.x, co.y, co.z);
+            co.mesh.rotation.z = 0;
+            co.mesh.material.color.setHex(0xe6f4ff);
+          }
+        }
+      }
 
       // Movement input
       let moveX = 0;
