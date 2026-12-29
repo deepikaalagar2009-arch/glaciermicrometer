@@ -607,6 +607,18 @@
     );
     scene.add(snowParticles);
 
+    // --- Falling Snow/Ice Hazards ---
+    const fallingSnowHazards = [];
+    const snowHazardGeo = new THREE.DodecahedronGeometry(0.45, 0);
+    const snowHazardMat = new THREE.MeshStandardMaterial({ color: 0xdbeeff, roughness: 0.4 });
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(snowHazardGeo, snowHazardMat);
+      mesh.position.set((Math.random() - 0.5) * 7, 10 + i * 4, -4 - i * 6);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      fallingSnowHazards.push({ mesh, speed: 3.8 + i * 0.6 });
+    }
+
     // --- Player ---
     const playerGeo = new THREE.CapsuleGeometry(0.35, 0.9, 6, 12);
     const playerMat = new THREE.MeshStandardMaterial({ color: 0xff7b54, roughness: 0.5 });
@@ -896,6 +908,25 @@
       );
       camera.position.lerp(targetCamPos, 1 - Math.exp(-6 * dt));
       camera.lookAt(player.position.x, player.position.y + 0.6, player.position.z - 2);
+
+      // Update falling snow/ice hazards
+      for (const sh of fallingSnowHazards) {
+        sh.mesh.position.y -= sh.speed * dt;
+        sh.mesh.rotation.x += 1.5 * dt;
+        sh.mesh.rotation.y += 1.1 * dt;
+        if (sh.mesh.position.y < -6) {
+          sh.mesh.position.set(
+            player.position.x + (Math.random() - 0.5) * 6,
+            14 + Math.random() * 4,
+            player.position.z + (Math.random() - 0.5) * 6
+          );
+        }
+        if (!levelComplete && sh.mesh.position.distanceTo(player.position) < 0.85) {
+          velocity.z += 3.5;
+          showStatus('Hit by falling snow! Watch above!');
+          sh.mesh.position.y = 16;
+        }
+      }
 
       // Animate snow
       const posAttr = snowGeo.attributes.position;
