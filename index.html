@@ -266,6 +266,9 @@
       </div>
     </div>
     <div class="micrometer-hint">Drag/Scroll dial or press <kbd>Q</kbd> / <kbd>E</kbd></div>
+    <button id="roll-marble-btn" style="margin-top:10px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,209,102,0.45);background:rgba(255,209,102,0.18);color:#ffd166;font-weight:700;font-size:12px;cursor:pointer;">
+      Roll Marble (<kbd>M</kbd>)
+    </button>
   </div>
 
   <script type="importmap">
@@ -370,20 +373,20 @@
       });
     }
 
-    // --- Extendable Micrometer Bridge (spans first crevasse from z = -5) ---
+    // --- Extendable Narrow Micrometer Bridge (spans crevasse from z = -5 to z = -9) ---
     const bridgeMat = new THREE.MeshStandardMaterial({
       color: 0xa8dadc,
       roughness: 0.25,
       metalness: 0.65
     });
-    const bridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.24, 1), bridgeMat);
+    const bridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.24, 1), bridgeMat);
     bridgeMesh.castShadow = true;
     bridgeMesh.receiveShadow = true;
     scene.add(bridgeMesh);
 
     const bridgePlatform = {
-      minX: -1.4,
-      maxX: 1.4,
+      minX: -0.6,
+      maxX: 0.6,
       minZ: -7,
       maxZ: -5,
       topY: 0.24
@@ -557,11 +560,44 @@
     }
     respawn(true);
 
+    // --- Rolling Marble ---
+    const marble = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 20, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0x4cc9f0,
+        emissive: 0x114466,
+        roughness: 0.15,
+        metalness: 0.8
+      })
+    );
+    marble.castShadow = true;
+    scene.add(marble);
+
+    const marbleStart = new THREE.Vector3(0, 0.42, -2.5);
+    const marbleVel = new THREE.Vector3();
+    let marbleRolling = false;
+    let marbleGoalReached = false;
+
+    function resetMarble() {
+      marble.position.copy(marbleStart);
+      marbleVel.set(0, 0, 0);
+      marbleRolling = false;
+      marbleGoalReached = false;
+    }
+    function launchMarble() {
+      resetMarble();
+      marbleRolling = true;
+      marbleVel.set(0, 0, -4.2);
+    }
+    resetMarble();
+    document.getElementById('roll-marble-btn').addEventListener('click', launchMarble);
+
     // --- Input ---
     const keys = {};
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
       if (e.code === 'KeyR') respawn();
+      if (e.code === 'KeyM') launchMarble();
     });
     window.addEventListener('keyup', (e) => {
       keys[e.code] = false;
@@ -654,6 +690,32 @@
         posAttr.setY(i, y);
       }
       posAttr.needsUpdate = true;
+
+      // Update rolling marble
+      if (marbleRolling) {
+        const onStart = marble.position.z >= -5 && marble.position.z <= 5;
+        const onBridge = marble.position.z < -5 && marble.position.z >= bridgePlatform.minZ;
+        const onSecond = marble.position.z <= -9 && marble.position.z >= -15;
+
+        if (onStart || onBridge || onSecond) {
+          marbleVel.y = 0;
+          marble.position.y = onSecond ? 0.62 : 0.42;
+        } else {
+          marbleVel.y -= 18 * dt;
+        }
+
+        marble.position.addScaledVector(marbleVel, dt);
+        marble.rotation.x -= (marbleVel.z * dt) / 0.28;
+
+        if (!marbleGoalReached && marble.position.z <= -10.5 && marble.position.y > 0) {
+          marbleGoalReached = true;
+          marbleRolling = false;
+          showStatus('Marble crossed safely!');
+        } else if (marble.position.y < -8) {
+          showStatus('Bridge too short! Calibrate with the micrometer.');
+          resetMarble();
+        }
+      }
 
       renderer.render(scene, camera);
     }
