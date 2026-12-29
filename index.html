@@ -265,7 +265,8 @@
         <span class="thimble-label">ROTATE</span>
       </div>
     </div>
-    <div class="micrometer-hint">Drag/Scroll dial or press <kbd>Q</kbd> / <kbd>E</kbd></div>
+    <div class="micrometer-hint">Dial: Drag/Scroll or <kbd>Q</kbd>/<kbd>E</kbd> &bull; Position: <kbd>Z</kbd>/<kbd>C</kbd></div>
+    <input id="bridge-pos-slider" type="range" min="-2.5" max="2.5" step="0.1" value="0" style="width:100%;margin-top:6px;accent-color:#ffd166;cursor:pointer;" title="Adjust bridge lateral position" />
     <button id="roll-marble-btn" style="margin-top:10px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,209,102,0.45);background:rgba(255,209,102,0.18);color:#ffd166;font-weight:700;font-size:12px;cursor:pointer;">
       Roll Marbles (<kbd>M</kbd>) &bull; <span id="marble-count">0 / 3</span>
     </button>
@@ -404,11 +405,13 @@
     const crevasseLabel = document.getElementById('crevasse-label');
 
     let bridgeLength = 2.0; // meters (range: 1.0 to 7.0)
+    let bridgeOffsetX = 0.0; // lateral position offset (range: -2.5 to +2.5)
     let thimbleAngle = 0;
     const bridgeReadout = document.getElementById('bridge-readout');
     const thimbleDial = document.getElementById('thimble-dial');
     const thimbleKnurl = document.getElementById('thimble-knurl');
     const tutorialBanner = document.getElementById('tutorial-banner');
+    const bridgePosSlider = document.getElementById('bridge-pos-slider');
     thimbleDial.classList.add('highlight');
 
     let movedLeft = false;
@@ -428,17 +431,27 @@
       bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
       const c = crevasses[currentCrevasseIdx];
       bridgeMeshA.scale.z = bridgeLength;
-      bridgeMeshA.position.set(-1.8, 0.12, c.startZ - bridgeLength / 2);
+      bridgeMeshA.position.set(-1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
+      bridgePlatformA.minX = -2.35 + bridgeOffsetX;
+      bridgePlatformA.maxX = -1.25 + bridgeOffsetX;
       bridgePlatformA.minZ = c.startZ - bridgeLength;
       bridgePlatformA.maxZ = c.startZ;
 
       bridgeMeshB.scale.z = bridgeLength;
-      bridgeMeshB.position.set(1.8, 0.12, c.startZ - bridgeLength / 2);
+      bridgeMeshB.position.set(1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
+      bridgePlatformB.minX = 1.25 + bridgeOffsetX;
+      bridgePlatformB.maxX = 2.35 + bridgeOffsetX;
       bridgePlatformB.minZ = c.startZ - bridgeLength;
       bridgePlatformB.maxZ = c.startZ;
+
       bridgeReadout.textContent = `${bridgeLength.toFixed(2)} m`;
       thimbleKnurl.style.backgroundPositionY = `${thimbleAngle * 1.5}px`;
+      bridgePosSlider.value = bridgeOffsetX.toFixed(1);
     }
+    bridgePosSlider.addEventListener('input', (e) => {
+      bridgeOffsetX = parseFloat(e.target.value);
+      updateBridge(0);
+    });
     updateBridge(0);
 
     let draggingThimble = false;
@@ -681,6 +694,14 @@
 
       if (keys['KeyQ']) updateBridge(-90 * dt);
       if (keys['KeyE']) updateBridge(90 * dt);
+      if (keys['KeyZ']) {
+        bridgeOffsetX = Math.max(-2.5, bridgeOffsetX - 2.2 * dt);
+        updateBridge(0);
+      }
+      if (keys['KeyC']) {
+        bridgeOffsetX = Math.min(2.5, bridgeOffsetX + 2.2 * dt);
+        updateBridge(0);
+      }
 
       const accel = onGround ? 26 : 14;
       const friction = onGround ? 4.2 : 1.2; // Low friction on ice
@@ -769,7 +790,12 @@
       let anyFell = false;
       for (const m of marbles) {
         if (!m.rolling) continue;
-        const onBridge = m.mesh.position.z < c.startZ && m.mesh.position.z >= bridgePlatformA.minZ;
+        const bp = m.laneX < 0 ? bridgePlatformA : bridgePlatformB;
+        const onBridge =
+          m.mesh.position.z < c.startZ &&
+          m.mesh.position.z >= bp.minZ &&
+          m.mesh.position.x >= bp.minX &&
+          m.mesh.position.x <= bp.maxX;
         const onPlatform =
           (m.mesh.position.z >= -5 && m.mesh.position.z <= 5) ||
           (m.mesh.position.z <= -9 && m.mesh.position.z >= -15) ||
