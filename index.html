@@ -253,19 +253,29 @@
   <div id="micrometer-panel">
     <div class="title">
       <span id="crevasse-label">Crevasse 1 / 3</span>
-      <span class="readout" id="bridge-readout">2.00 m</span>
+      <span class="readout" id="bridge-readout">L: 2.00m | R: 2.00m</span>
     </div>
-    <div class="micrometer-body">
-      <div class="sleeve">
+    <div class="micrometer-body" style="height:48px;margin-bottom:6px;">
+      <div class="sleeve" style="height:28px;">
         <div class="sleeve-ticks"></div>
         <div class="sleeve-line"></div>
       </div>
-      <div class="thimble" id="thimble-dial" title="Drag or scroll to rotate thimble">
+      <div class="thimble" id="thimble-dial" style="height:42px;" title="Left Assembly: Drag/Scroll or Q/E">
         <div class="thimble-knurl" id="thimble-knurl"></div>
-        <span class="thimble-label">ROTATE</span>
+        <span class="thimble-label">LEFT (Q/E)</span>
       </div>
     </div>
-    <div class="micrometer-hint">Dial: Drag/Scroll or <kbd>Q</kbd>/<kbd>E</kbd> &bull; Position: <kbd>Z</kbd>/<kbd>C</kbd></div>
+    <div class="micrometer-body" style="height:48px;">
+      <div class="sleeve" style="height:28px;">
+        <div class="sleeve-ticks"></div>
+        <div class="sleeve-line"></div>
+      </div>
+      <div class="thimble" id="thimble-dial-b" style="height:42px;" title="Right Assembly: Drag/Scroll or U/O">
+        <div class="thimble-knurl" id="thimble-knurl-b"></div>
+        <span class="thimble-label">RIGHT (U/O)</span>
+      </div>
+    </div>
+    <div class="micrometer-hint">Left: <kbd>Q</kbd>/<kbd>E</kbd> &bull; Right: <kbd>U</kbd>/<kbd>O</kbd> &bull; Pos: <kbd>Z</kbd>/<kbd>C</kbd></div>
     <input id="bridge-pos-slider" type="range" min="-2.5" max="2.5" step="0.1" value="0" style="width:100%;margin-top:6px;accent-color:#ffd166;cursor:pointer;" title="Adjust bridge lateral position" />
     <button id="roll-marble-btn" style="margin-top:10px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,209,102,0.45);background:rgba(255,209,102,0.18);color:#ffd166;font-weight:700;font-size:12px;cursor:pointer;">
       Roll Marbles (<kbd>M</kbd>) &bull; <span id="marble-count">0 / 3</span>
@@ -411,12 +421,16 @@
     let currentCrevasseIdx = 0;
     const crevasseLabel = document.getElementById('crevasse-label');
 
-    let bridgeLength = 2.0; // meters (range: 1.0 to 7.0)
+    let bridgeLengthA = 2.0; // Left assembly (1.0 to 7.0)
+    let bridgeLengthB = 2.0; // Right assembly (1.0 to 7.0)
     let bridgeOffsetX = 0.0; // lateral position offset (range: -2.5 to +2.5)
-    let thimbleAngle = 0;
+    let thimbleAngleA = 0;
+    let thimbleAngleB = 0;
     const bridgeReadout = document.getElementById('bridge-readout');
     const thimbleDial = document.getElementById('thimble-dial');
     const thimbleKnurl = document.getElementById('thimble-knurl');
+    const thimbleDialB = document.getElementById('thimble-dial-b');
+    const thimbleKnurlB = document.getElementById('thimble-knurl-b');
     const tutorialBanner = document.getElementById('tutorial-banner');
     const bridgePosSlider = document.getElementById('bridge-pos-slider');
     thimbleDial.classList.add('highlight');
@@ -425,60 +439,71 @@
     let movedRight = false;
     let tutorialDone = false;
 
-    function updateBridge(deltaAngle) {
-      if (deltaAngle < -0.5) movedLeft = true;
-      if (deltaAngle > 0.5) movedRight = true;
+    function updateBridge(deltaA, deltaB = 0) {
+      if (deltaA < -0.5 || deltaB < -0.5) movedLeft = true;
+      if (deltaA > 0.5 || deltaB > 0.5) movedRight = true;
       if (!tutorialDone && movedLeft && movedRight) {
         tutorialDone = true;
         thimbleDial.classList.remove('highlight');
-        tutorialBanner.innerHTML = '<strong>Nice!</strong>Calibrate the bridge for each crevasse!';
+        tutorialBanner.innerHTML = '<strong>Nice!</strong>Calibrate both micrometer assemblies!';
         setTimeout(() => tutorialBanner.classList.add('done'), 2200);
       }
-      thimbleAngle += deltaAngle;
-      bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
+      thimbleAngleA += deltaA;
+      thimbleAngleB += deltaB;
+      bridgeLengthA = Math.max(1.0, Math.min(7.0, bridgeLengthA + deltaA * 0.015));
+      bridgeLengthB = Math.max(1.0, Math.min(7.0, bridgeLengthB + deltaB * 0.015));
+
       const c = crevasses[currentCrevasseIdx];
-      bridgeMeshA.scale.z = bridgeLength;
-      bridgeMeshA.position.set(-1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
+      bridgeMeshA.scale.z = bridgeLengthA;
+      bridgeMeshA.position.set(-1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLengthA / 2);
       bridgePlatformA.minX = -2.225 + bridgeOffsetX;
       bridgePlatformA.maxX = -1.375 + bridgeOffsetX;
-      bridgePlatformA.minZ = c.startZ - bridgeLength;
+      bridgePlatformA.minZ = c.startZ - bridgeLengthA;
       bridgePlatformA.maxZ = c.startZ;
 
-      bridgeMeshB.scale.z = bridgeLength;
-      bridgeMeshB.position.set(1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLength / 2);
+      bridgeMeshB.scale.z = bridgeLengthB;
+      bridgeMeshB.position.set(1.8 + bridgeOffsetX, 0.12, c.startZ - bridgeLengthB / 2);
       bridgePlatformB.minX = 1.375 + bridgeOffsetX;
       bridgePlatformB.maxX = 2.225 + bridgeOffsetX;
-      bridgePlatformB.minZ = c.startZ - bridgeLength;
+      bridgePlatformB.minZ = c.startZ - bridgeLengthB;
       bridgePlatformB.maxZ = c.startZ;
 
-      bridgeReadout.textContent = `${bridgeLength.toFixed(2)} m`;
-      thimbleKnurl.style.backgroundPositionY = `${thimbleAngle * 1.5}px`;
+      bridgeReadout.textContent = `L:${bridgeLengthA.toFixed(1)}m R:${bridgeLengthB.toFixed(1)}m`;
+      thimbleKnurl.style.backgroundPositionY = `${thimbleAngleA * 1.5}px`;
+      thimbleKnurlB.style.backgroundPositionY = `${thimbleAngleB * 1.5}px`;
       bridgePosSlider.value = bridgeOffsetX.toFixed(1);
     }
     bridgePosSlider.addEventListener('input', (e) => {
       bridgeOffsetX = parseFloat(e.target.value);
-      updateBridge(0);
+      updateBridge(0, 0);
     });
-    updateBridge(0);
+    updateBridge(0, 0);
 
-    let draggingThimble = false;
-    let lastPointerX = 0;
-    thimbleDial.addEventListener('pointerdown', (e) => {
-      draggingThimble = true;
-      lastPointerX = e.clientX;
-      thimbleDial.setPointerCapture(e.pointerId);
-    });
-    thimbleDial.addEventListener('pointermove', (e) => {
-      if (!draggingThimble) return;
-      const dx = e.clientX - lastPointerX;
-      lastPointerX = e.clientX;
-      updateBridge(dx * 1.2);
-    });
-    thimbleDial.addEventListener('pointerup', () => { draggingThimble = false; });
-    thimbleDial.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      updateBridge(e.deltaY < 0 ? 12 : -12);
-    }, { passive: false });
+    function attachThimble(dialEl, isRight) {
+      let dragging = false;
+      let lastX = 0;
+      dialEl.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        lastX = e.clientX;
+        dialEl.setPointerCapture(e.pointerId);
+      });
+      dialEl.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        lastX = e.clientX;
+        if (isRight) updateBridge(0, dx * 1.2);
+        else updateBridge(dx * 1.2, 0);
+      });
+      dialEl.addEventListener('pointerup', () => { dragging = false; });
+      dialEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const d = e.deltaY < 0 ? 12 : -12;
+        if (isRight) updateBridge(0, d);
+        else updateBridge(d, 0);
+      }, { passive: false });
+    }
+    attachThimble(thimbleDial, false);
+    attachThimble(thimbleDialB, true);
 
     // --- Shearing Snow Cornices (periodically break off into the crevasse) ---
     const corniceMat = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, roughness: 0.75 });
@@ -750,8 +775,10 @@
       if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
 
-      if (keys['KeyQ']) updateBridge(-90 * dt);
-      if (keys['KeyE']) updateBridge(90 * dt);
+      if (keys['KeyQ']) updateBridge(-90 * dt, 0);
+      if (keys['KeyE']) updateBridge(90 * dt, 0);
+      if (keys['KeyU']) updateBridge(0, -90 * dt);
+      if (keys['KeyO']) updateBridge(0, 90 * dt);
       if (keys['KeyZ']) {
         bridgeOffsetX = Math.max(-2.5, bridgeOffsetX - 2.2 * dt);
         updateBridge(0);
