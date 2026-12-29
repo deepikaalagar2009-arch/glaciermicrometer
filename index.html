@@ -195,6 +195,40 @@
       color: #9ecae6;
       text-align: center;
     }
+
+    /* Micrometer Tutorial Callout */
+    #tutorial-banner {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      max-width: 300px;
+      background: rgba(16, 42, 67, 0.9);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 209, 102, 0.55);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #e8f4fc;
+      font-size: 13px;
+      line-height: 1.45;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    #tutorial-banner.done {
+      opacity: 0;
+      transform: translateY(-8px);
+      pointer-events: none;
+    }
+    #tutorial-banner strong {
+      color: #ffd166;
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .thimble.highlight {
+      box-shadow: 0 0 0 2px #ffd166, 0 0 16px rgba(255, 209, 102, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -208,6 +242,13 @@
     </div>
   </div>
   <div id="status">Respawned at Starting Point</div>
+
+  <div id="tutorial-banner">
+    <strong>Micrometer Tutorial</strong>
+    Move the dial <b>left</b> &amp; <b>right</b> to adjust the bridge:<br />
+    &bull; <b>Mouse:</b> Drag the thimble dial left/right (or scroll)<br />
+    &bull; <b>Keyboard:</b> Press <kbd>Q</kbd> (left) or <kbd>E</kbd> (right)
+  </div>
 
   <div id="micrometer-panel">
     <div class="title">
@@ -354,8 +395,22 @@
     const bridgeReadout = document.getElementById('bridge-readout');
     const thimbleDial = document.getElementById('thimble-dial');
     const thimbleKnurl = document.getElementById('thimble-knurl');
+    const tutorialBanner = document.getElementById('tutorial-banner');
+    thimbleDial.classList.add('highlight');
+
+    let movedLeft = false;
+    let movedRight = false;
+    let tutorialDone = false;
 
     function updateBridge(deltaAngle) {
+      if (deltaAngle < -0.5) movedLeft = true;
+      if (deltaAngle > 0.5) movedRight = true;
+      if (!tutorialDone && movedLeft && movedRight) {
+        tutorialDone = true;
+        thimbleDial.classList.remove('highlight');
+        tutorialBanner.innerHTML = '<strong>Nice!</strong>You adjusted the bridge. Cross the crevasse!';
+        setTimeout(() => tutorialBanner.classList.add('done'), 2200);
+      }
       thimbleAngle += deltaAngle;
       bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
       bridgeMesh.scale.z = bridgeLength;
