@@ -606,6 +606,7 @@
     scene.add(shadowHazard);
 
     let shadowDelay = 3.0;
+    let levelComplete = false;
     const playerTrail = [];
     function resetShadow() {
       shadowDelay = 3.0;
@@ -750,20 +751,22 @@
       }
 
       // Trailing Shadow Hazard: activates after 3 seconds
-      playerTrail.push(player.position.clone());
-      if (playerTrail.length > 240) playerTrail.shift();
+      if (!levelComplete) {
+        playerTrail.push(player.position.clone());
+        if (playerTrail.length > 240) playerTrail.shift();
 
-      if (shadowDelay > 0) {
-        shadowDelay -= dt;
-      } else {
-        shadowHazard.visible = true;
-        const targetPos = playerTrail.length > 25 ? playerTrail[0] : player.position;
-        shadowHazard.position.lerp(targetPos, Math.min(1, 2.8 * dt));
-        shadowAura.rotation.z += 2.5 * dt;
+        if (shadowDelay > 0) {
+          shadowDelay -= dt;
+        } else {
+          shadowHazard.visible = true;
+          const targetPos = playerTrail.length > 25 ? playerTrail[0] : player.position;
+          shadowHazard.position.lerp(targetPos, Math.min(1, 2.8 * dt));
+          shadowAura.rotation.z += 2.5 * dt;
 
-        if (shadowHazard.position.distanceTo(player.position) < 0.9) {
-          showStatus('Caught by the trailing shadow!');
-          respawn(true);
+          if (shadowHazard.position.distanceTo(player.position) < 0.9) {
+            showStatus('Caught by the trailing shadow!');
+            respawn(true);
+          }
         }
       }
 
@@ -832,11 +835,13 @@
           currentCrevasseIdx++;
           setTimeout(resetMarble, 900);
         } else {
-          showStatus('All 3 crevasses cleared by both marbles! Tutorial Complete!');
+          levelComplete = true;
+          shadowHazard.visible = false;
+          showStatus('Level Complete! All marbles transported safely & shadow escaped!');
           thimbleDial.classList.remove('highlight');
-          tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>Both marbles crossed all 3 crevasses!';
+          tutorialBanner.innerHTML = '<strong>Level Complete!</strong>All marbles transported safely while escaping the shadow!';
           tutorialBanner.classList.remove('done');
-          setTimeout(() => tutorialBanner.classList.add('done'), 3200);
+          setTimeout(() => tutorialBanner.classList.add('done'), 4000);
         }
       }
 
