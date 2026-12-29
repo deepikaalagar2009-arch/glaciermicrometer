@@ -69,6 +69,132 @@
       transition: opacity 0.3s ease;
     }
     #status.visible { opacity: 1; }
+
+    /* Screw-Thimble Micrometer Control */
+    #micrometer-panel {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(10, 25, 41, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(160, 216, 240, 0.3);
+      border-radius: 14px;
+      padding: 14px 16px;
+      color: #e8f4fc;
+      width: 270px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+    #micrometer-panel .title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8fd3f4;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    #micrometer-panel .readout {
+      font-family: monospace;
+      font-size: 14px;
+      color: #ffd166;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 209, 102, 0.25);
+    }
+    .micrometer-body {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 64px;
+      position: relative;
+    }
+    .sleeve {
+      flex: 1;
+      height: 36px;
+      background: linear-gradient(180deg, #9fb4c7 0%, #dbe7f0 45%, #7c93a6 100%);
+      border-radius: 4px 0 0 4px;
+      border: 1px solid #4a6275;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+    }
+    .sleeve-line {
+      width: 100%;
+      height: 2px;
+      background: #1b2d3d;
+      position: relative;
+    }
+    .sleeve-ticks {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 11px,
+        #1b2d3d 11px,
+        #1b2d3d 12px
+      );
+      height: 12px;
+      top: 6px;
+      opacity: 0.75;
+    }
+    .thimble {
+      width: 96px;
+      height: 52px;
+      background: linear-gradient(
+        180deg,
+        #3a4e60 0%,
+        #8fa6ba 25%,
+        #d6e4f0 50%,
+        #738b9e 75%,
+        #2b3c4b 100%
+      );
+      border: 1px solid #223240;
+      border-radius: 4px 8px 8px 4px;
+      cursor: ew-resize;
+      position: relative;
+      overflow: hidden;
+      box-shadow: -3px 0 8px rgba(0, 0, 0, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .thimble-knurl {
+      position: absolute;
+      inset: 0;
+      background-image: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.28) 0px,
+        rgba(0, 0, 0, 0.28) 3px,
+        rgba(255, 255, 255, 0.14) 3px,
+        rgba(255, 255, 255, 0.14) 6px
+      );
+      background-position-y: 0px;
+      pointer-events: none;
+    }
+    .thimble-label {
+      position: relative;
+      z-index: 1;
+      font-size: 10px;
+      font-weight: 700;
+      color: #0b1926;
+      background: rgba(255, 255, 255, 0.55);
+      padding: 2px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+    .micrometer-hint {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #9ecae6;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -82,6 +208,24 @@
     </div>
   </div>
   <div id="status">Respawned at Starting Point</div>
+
+  <div id="micrometer-panel">
+    <div class="title">
+      <span>Bridge Micrometer</span>
+      <span class="readout" id="bridge-readout">2.00 m</span>
+    </div>
+    <div class="micrometer-body">
+      <div class="sleeve">
+        <div class="sleeve-ticks"></div>
+        <div class="sleeve-line"></div>
+      </div>
+      <div class="thimble" id="thimble-dial" title="Drag or scroll to rotate thimble">
+        <div class="thimble-knurl" id="thimble-knurl"></div>
+        <span class="thimble-label">ROTATE</span>
+      </div>
+    </div>
+    <div class="micrometer-hint">Drag/Scroll dial or press <kbd>Q</kbd> / <kbd>E</kbd></div>
+  </div>
 
   <script type="importmap">
     {
@@ -184,6 +328,63 @@
         topY: def.y + 0.14
       });
     }
+
+    // --- Extendable Micrometer Bridge (spans first crevasse from z = -5) ---
+    const bridgeMat = new THREE.MeshStandardMaterial({
+      color: 0xa8dadc,
+      roughness: 0.25,
+      metalness: 0.65
+    });
+    const bridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.24, 1), bridgeMat);
+    bridgeMesh.castShadow = true;
+    bridgeMesh.receiveShadow = true;
+    scene.add(bridgeMesh);
+
+    const bridgePlatform = {
+      minX: -1.4,
+      maxX: 1.4,
+      minZ: -7,
+      maxZ: -5,
+      topY: 0.24
+    };
+    platforms.push(bridgePlatform);
+
+    let bridgeLength = 2.0; // meters (range: 1.0 to 7.0)
+    let thimbleAngle = 0;
+    const bridgeReadout = document.getElementById('bridge-readout');
+    const thimbleDial = document.getElementById('thimble-dial');
+    const thimbleKnurl = document.getElementById('thimble-knurl');
+
+    function updateBridge(deltaAngle) {
+      thimbleAngle += deltaAngle;
+      bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
+      bridgeMesh.scale.z = bridgeLength;
+      bridgeMesh.position.set(0, 0.12, -5 - bridgeLength / 2);
+      bridgePlatform.minZ = -5 - bridgeLength;
+      bridgePlatform.maxZ = -5;
+      bridgeReadout.textContent = `${bridgeLength.toFixed(2)} m`;
+      thimbleKnurl.style.backgroundPositionY = `${thimbleAngle * 1.5}px`;
+    }
+    updateBridge(0);
+
+    let draggingThimble = false;
+    let lastPointerX = 0;
+    thimbleDial.addEventListener('pointerdown', (e) => {
+      draggingThimble = true;
+      lastPointerX = e.clientX;
+      thimbleDial.setPointerCapture(e.pointerId);
+    });
+    thimbleDial.addEventListener('pointermove', (e) => {
+      if (!draggingThimble) return;
+      const dx = e.clientX - lastPointerX;
+      lastPointerX = e.clientX;
+      updateBridge(dx * 1.2);
+    });
+    thimbleDial.addEventListener('pointerup', () => { draggingThimble = false; });
+    thimbleDial.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      updateBridge(e.deltaY < 0 ? 12 : -12);
+    }, { passive: false });
 
     // --- Deep Crevasse Walls & Abyssal Floor ---
     // Flanking glacier cliffs to frame the crevasses
@@ -331,6 +532,9 @@
       if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
       if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+
+      if (keys['KeyQ']) updateBridge(-90 * dt);
+      if (keys['KeyE']) updateBridge(90 * dt);
 
       const accel = onGround ? 26 : 14;
       const friction = onGround ? 4.2 : 1.2; // Low friction on ice
