@@ -267,7 +267,7 @@
     </div>
     <div class="micrometer-hint">Drag/Scroll dial or press <kbd>Q</kbd> / <kbd>E</kbd></div>
     <button id="roll-marble-btn" style="margin-top:10px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid rgba(255,209,102,0.45);background:rgba(255,209,102,0.18);color:#ffd166;font-weight:700;font-size:12px;cursor:pointer;">
-      Roll Marble (<kbd>M</kbd>) &bull; <span id="marble-count">0 / 3</span>
+      Roll Marbles (<kbd>M</kbd>) &bull; <span id="marble-count">0 / 3</span>
     </button>
   </div>
 
@@ -374,25 +374,25 @@
       });
     }
 
-    // --- Extendable Narrow Micrometer Bridge (spans crevasse from z = -5 to z = -9) ---
+    // --- Two Separate Extendable Narrow Micrometer Bridges (left x = -1.8, right x = +1.8) ---
     const bridgeMat = new THREE.MeshStandardMaterial({
       color: 0xa8dadc,
       roughness: 0.25,
       metalness: 0.65
     });
-    const bridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.24, 1), bridgeMat);
-    bridgeMesh.castShadow = true;
-    bridgeMesh.receiveShadow = true;
-    scene.add(bridgeMesh);
+    const bridgeMeshA = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 1), bridgeMat);
+    bridgeMeshA.castShadow = true;
+    bridgeMeshA.receiveShadow = true;
+    scene.add(bridgeMeshA);
 
-    const bridgePlatform = {
-      minX: -0.6,
-      maxX: 0.6,
-      minZ: -7,
-      maxZ: -5,
-      topY: 0.24
-    };
-    platforms.push(bridgePlatform);
+    const bridgeMeshB = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 1), bridgeMat);
+    bridgeMeshB.castShadow = true;
+    bridgeMeshB.receiveShadow = true;
+    scene.add(bridgeMeshB);
+
+    const bridgePlatformA = { minX: -2.35, maxX: -1.25, minZ: -7, maxZ: -5, topY: 0.24 };
+    const bridgePlatformB = { minX: 1.25, maxX: 2.35, minZ: -7, maxZ: -5, topY: 0.24 };
+    platforms.push(bridgePlatformA, bridgePlatformB);
 
     // --- Multiple Crevasses with Different Bridge Lengths ---
     const crevasses = [
@@ -427,10 +427,15 @@
       thimbleAngle += deltaAngle;
       bridgeLength = Math.max(1.0, Math.min(7.0, bridgeLength + deltaAngle * 0.015));
       const c = crevasses[currentCrevasseIdx];
-      bridgeMesh.scale.z = bridgeLength;
-      bridgeMesh.position.set(0, 0.12, c.startZ - bridgeLength / 2);
-      bridgePlatform.minZ = c.startZ - bridgeLength;
-      bridgePlatform.maxZ = c.startZ;
+      bridgeMeshA.scale.z = bridgeLength;
+      bridgeMeshA.position.set(-1.8, 0.12, c.startZ - bridgeLength / 2);
+      bridgePlatformA.minZ = c.startZ - bridgeLength;
+      bridgePlatformA.maxZ = c.startZ;
+
+      bridgeMeshB.scale.z = bridgeLength;
+      bridgeMeshB.position.set(1.8, 0.12, c.startZ - bridgeLength / 2);
+      bridgePlatformB.minZ = c.startZ - bridgeLength;
+      bridgePlatformB.maxZ = c.startZ;
       bridgeReadout.textContent = `${bridgeLength.toFixed(2)} m`;
       thimbleKnurl.style.backgroundPositionY = `${thimbleAngle * 1.5}px`;
     }
@@ -571,41 +576,47 @@
     }
     respawn(true);
 
-    // --- Rolling Marble ---
-    const marble = new THREE.Mesh(
+    // --- Two Rolling Marbles (one per separate bridge) ---
+    const marbleA = new THREE.Mesh(
       new THREE.SphereGeometry(0.28, 20, 20),
-      new THREE.MeshStandardMaterial({
-        color: 0x4cc9f0,
-        emissive: 0x114466,
-        roughness: 0.15,
-        metalness: 0.8
-      })
+      new THREE.MeshStandardMaterial({ color: 0x4cc9f0, emissive: 0x114466, roughness: 0.15, metalness: 0.8 })
     );
-    marble.castShadow = true;
-    scene.add(marble);
+    marbleA.castShadow = true;
+    scene.add(marbleA);
 
-    const marbleStart = new THREE.Vector3(0, 0.42, -2.5);
-    const marbleVel = new THREE.Vector3();
-    let marbleRolling = false;
-    let marbleGoalReached = false;
+    const marbleB = new THREE.Mesh(
+      new THREE.SphereGeometry(0.28, 20, 20),
+      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x553300, roughness: 0.15, metalness: 0.8 })
+    );
+    marbleB.castShadow = true;
+    scene.add(marbleB);
+
+    const marbles = [
+      { mesh: marbleA, laneX: -1.8, vel: new THREE.Vector3(), rolling: false, reached: false },
+      { mesh: marbleB, laneX: 1.8, vel: new THREE.Vector3(), rolling: false, reached: false }
+    ];
     let marblesTransported = 0;
     const totalMarbles = 3;
     const marbleCountEl = document.getElementById('marble-count');
 
     function resetMarble() {
       const c = crevasses[currentCrevasseIdx];
-      marble.position.set(0, 0.42, c.marbleStartZ);
-      marbleVel.set(0, 0, 0);
-      marbleRolling = false;
-      marbleGoalReached = false;
+      for (const m of marbles) {
+        m.mesh.position.set(m.laneX, 0.42, c.marbleStartZ);
+        m.vel.set(0, 0, 0);
+        m.rolling = false;
+        m.reached = false;
+      }
       crevasseLabel.textContent = `Crevasse ${currentCrevasseIdx + 1} / ${crevasses.length}`;
       updateBridge(0);
     }
     function launchMarble() {
       if (marblesTransported >= totalMarbles) return;
       resetMarble();
-      marbleRolling = true;
-      marbleVel.set(0, 0, -4.2);
+      for (const m of marbles) {
+        m.rolling = true;
+        m.vel.set(0, 0, -4.2);
+      }
     }
     resetMarble();
     document.getElementById('roll-marble-btn').addEventListener('click', launchMarble);
@@ -709,45 +720,53 @@
       }
       posAttr.needsUpdate = true;
 
-      // Update rolling marble
-      if (marbleRolling) {
-        const c = crevasses[currentCrevasseIdx];
-        const onBridge = marble.position.z < c.startZ && marble.position.z >= bridgePlatform.minZ;
+      // Update both rolling marbles
+      const c = crevasses[currentCrevasseIdx];
+      let anyFell = false;
+      for (const m of marbles) {
+        if (!m.rolling) continue;
+        const onBridge = m.mesh.position.z < c.startZ && m.mesh.position.z >= bridgePlatformA.minZ;
         const onPlatform =
-          (marble.position.z >= -5 && marble.position.z <= 5) ||
-          (marble.position.z <= -9 && marble.position.z >= -15) ||
-          (marble.position.z <= -18 && marble.position.z >= -24) ||
-          (marble.position.z <= -29.5 && marble.position.z >= -37.5);
+          (m.mesh.position.z >= -5 && m.mesh.position.z <= 5) ||
+          (m.mesh.position.z <= -9 && m.mesh.position.z >= -15) ||
+          (m.mesh.position.z <= -18 && m.mesh.position.z >= -24) ||
+          (m.mesh.position.z <= -29.5 && m.mesh.position.z >= -37.5);
 
         if (onPlatform || onBridge) {
-          marbleVel.y = 0;
-          marble.position.y = 0.42;
+          m.vel.y = 0;
+          m.mesh.position.y = 0.42;
         } else {
-          marbleVel.y -= 18 * dt;
+          m.vel.y -= 18 * dt;
         }
 
-        marble.position.addScaledVector(marbleVel, dt);
-        marble.rotation.x -= (marbleVel.z * dt) / 0.28;
+        m.mesh.position.addScaledVector(m.vel, dt);
+        m.mesh.rotation.x -= (m.vel.z * dt) / 0.28;
 
-        if (!marbleGoalReached && marble.position.z <= c.goalZ && marble.position.y > 0) {
-          marbleGoalReached = true;
-          marbleRolling = false;
-          marblesTransported++;
-          marbleCountEl.textContent = `${marblesTransported} / ${totalMarbles}`;
-          if (currentCrevasseIdx < crevasses.length - 1) {
-            showStatus(`Crevasse ${currentCrevasseIdx + 1} cleared! Next gap: ${crevasses[currentCrevasseIdx + 1].gap.toFixed(1)} m`);
-            currentCrevasseIdx++;
-            setTimeout(resetMarble, 900);
-          } else {
-            showStatus('All 3 crevasses cleared! Tutorial Complete!');
-            thimbleDial.classList.remove('highlight');
-            tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>All 3 crevasses calibrated &amp; crossed!';
-            tutorialBanner.classList.remove('done');
-            setTimeout(() => tutorialBanner.classList.add('done'), 3200);
-          }
-        } else if (marble.position.y < -8) {
-          showStatus(`Marble fell! Calibrate bridge to ~${c.gap.toFixed(1)} m.`);
-          resetMarble();
+        if (!m.reached && m.mesh.position.z <= c.goalZ && m.mesh.position.y > 0) {
+          m.reached = true;
+          m.rolling = false;
+        } else if (m.mesh.position.y < -8) {
+          anyFell = true;
+        }
+      }
+
+      if (anyFell) {
+        showStatus(`A marble fell! Calibrate bridges to ~${c.gap.toFixed(1)} m.`);
+        resetMarble();
+      } else if (marbles.every((m) => m.reached)) {
+        marbles.forEach((m) => { m.reached = false; });
+        marblesTransported++;
+        marbleCountEl.textContent = `${marblesTransported} / ${totalMarbles}`;
+        if (currentCrevasseIdx < crevasses.length - 1) {
+          showStatus(`Crevasse ${currentCrevasseIdx + 1} cleared! Next gap: ${crevasses[currentCrevasseIdx + 1].gap.toFixed(1)} m`);
+          currentCrevasseIdx++;
+          setTimeout(resetMarble, 900);
+        } else {
+          showStatus('All 3 crevasses cleared by both marbles! Tutorial Complete!');
+          thimbleDial.classList.remove('highlight');
+          tutorialBanner.innerHTML = '<strong>Tutorial Complete!</strong>Both marbles crossed all 3 crevasses!';
+          tutorialBanner.classList.remove('done');
+          setTimeout(() => tutorialBanner.classList.add('done'), 3200);
         }
       }
 
