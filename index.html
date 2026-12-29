@@ -572,9 +572,35 @@
       player.position.copy(startPos);
       velocity.set(0, 0, 0);
       onGround = false;
+      if (typeof resetShadow === 'function') resetShadow();
       if (!silent) showStatus('Respawned at Starting Point');
     }
     respawn(true);
+
+    // --- Trailing Shadow Hazard (activates after 3 seconds) ---
+    const shadowHazard = new THREE.Group();
+    const shadowCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.55, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0x1a0826, transparent: true, opacity: 0.88 })
+    );
+    const shadowAura = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 1.05, 24),
+      new THREE.MeshBasicMaterial({ color: 0x7b2cbf, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+    );
+    shadowAura.rotation.x = -Math.PI / 2;
+    shadowAura.position.y = -0.4;
+    shadowHazard.add(shadowCore, shadowAura);
+    scene.add(shadowHazard);
+
+    let shadowDelay = 3.0;
+    const playerTrail = [];
+    function resetShadow() {
+      shadowDelay = 3.0;
+      playerTrail.length = 0;
+      shadowHazard.position.set(startPos.x, startPos.y, startPos.z + 2.5);
+      shadowHazard.visible = false;
+    }
+    resetShadow();
 
     // --- Two Rolling Marbles (one per separate bridge) ---
     const marbleA = new THREE.Mesh(
@@ -700,6 +726,24 @@
       // Crevasse fall check
       if (player.position.y < -14) {
         respawn();
+      }
+
+      // Trailing Shadow Hazard: activates after 3 seconds
+      playerTrail.push(player.position.clone());
+      if (playerTrail.length > 240) playerTrail.shift();
+
+      if (shadowDelay > 0) {
+        shadowDelay -= dt;
+      } else {
+        shadowHazard.visible = true;
+        const targetPos = playerTrail.length > 25 ? playerTrail[0] : player.position;
+        shadowHazard.position.lerp(targetPos, Math.min(1, 2.8 * dt));
+        shadowAura.rotation.z += 2.5 * dt;
+
+        if (shadowHazard.position.distanceTo(player.position) < 0.9) {
+          showStatus('Caught by the trailing shadow!');
+          respawn(true);
+        }
       }
 
       // Smooth follow camera
