@@ -431,6 +431,7 @@
     let bridgeLengthA = 2.0; // Left assembly (1.0 to 7.0)
     let bridgeLengthB = 2.0; // Right assembly (1.0 to 7.0)
     let bridgeOffsetX = 0.0; // lateral position offset (range: -2.5 to +2.5)
+    let interconnectedMode = false; // Unlocked in Final Alpine Icefield
     let thimbleAngleA = 0;
     let thimbleAngleB = 0;
     const bridgeReadout = document.getElementById('bridge-readout');
@@ -457,8 +458,14 @@
       }
       thimbleAngleA += deltaA;
       thimbleAngleB += deltaB;
-      bridgeLengthA = Math.max(1.0, Math.min(7.0, bridgeLengthA + deltaA * 0.015));
-      bridgeLengthB = Math.max(1.0, Math.min(7.0, bridgeLengthB + deltaB * 0.015));
+      if (interconnectedMode) {
+        // Interconnected micrometer assemblies: adjusting one subtly counter-shifts the other
+        bridgeLengthA = Math.max(1.0, Math.min(7.0, bridgeLengthA + deltaA * 0.015 - deltaB * 0.005));
+        bridgeLengthB = Math.max(1.0, Math.min(7.0, bridgeLengthB + deltaB * 0.015 - deltaA * 0.005));
+      } else {
+        bridgeLengthA = Math.max(1.0, Math.min(7.0, bridgeLengthA + deltaA * 0.015));
+        bridgeLengthB = Math.max(1.0, Math.min(7.0, bridgeLengthB + deltaB * 0.015));
+      }
 
       const c = crevasses[currentCrevasseIdx];
       bridgeMeshA.scale.z = bridgeLengthA;
@@ -1004,12 +1011,25 @@
           showStatus(`Crevasse ${currentCrevasseIdx + 1} cleared! Next gap: ${crevasses[currentCrevasseIdx + 1].gap.toFixed(1)} m`);
           currentCrevasseIdx++;
           setTimeout(resetMarble, 900);
+        } else if (!interconnectedMode) {
+          interconnectedMode = true;
+          currentCrevasseIdx = 0;
+          crevasses[0].gap = 4.5;
+          crevasses[1].gap = 6.0;
+          crevasses[2].gap = 5.0;
+          bridgeMeshA.scale.x = 0.76;
+          bridgeMeshB.scale.x = 0.76;
+          showStatus('Final Alpine Icefield Unlocked! Interconnected Micrometers Active!');
+          tutorialBanner.innerHTML = '<strong>Final Alpine Icefield!</strong>Narrower bridges &amp; interconnected micrometers!';
+          tutorialBanner.classList.remove('done');
+          setTimeout(() => tutorialBanner.classList.add('done'), 4000);
+          setTimeout(resetMarble, 1200);
         } else {
           levelComplete = true;
           shadowHazard.visible = false;
-          showStatus('Level Complete! All marbles transported safely & shadow escaped!');
+          showStatus('Final Alpine Icefield Complete! Master of the Glacier!');
           thimbleDial.classList.remove('highlight');
-          tutorialBanner.innerHTML = '<strong>Level Complete!</strong>All marbles transported safely while escaping the shadow!';
+          tutorialBanner.innerHTML = '<strong>Victory!</strong>Final Alpine Icefield conquered!';
           tutorialBanner.classList.remove('done');
           setTimeout(() => tutorialBanner.classList.add('done'), 4000);
         }
