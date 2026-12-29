@@ -475,7 +475,10 @@
       bridgePlatformB.minZ = c.startZ - bridgeLengthB;
       bridgePlatformB.maxZ = c.startZ;
 
-      bridgeReadout.textContent = `L:${bridgeLengthA.toFixed(1)}m R:${bridgeLengthB.toFixed(1)}m`;
+      const diff = Math.abs(bridgeLengthA - bridgeLengthB);
+      const isBalanced = diff <= 0.6;
+      bridgeReadout.textContent = `L:${bridgeLengthA.toFixed(1)}m R:${bridgeLengthB.toFixed(1)}m ${isBalanced ? '✓' : '⚠'}`;
+      bridgeReadout.style.color = isBalanced ? '#ffd166' : '#ff6b6b';
       thimbleKnurl.style.backgroundPositionY = `${thimbleAngleA * 1.5}px`;
       thimbleKnurlB.style.backgroundPositionY = `${thimbleAngleB * 1.5}px`;
       bridgePosSlider.value = bridgeOffsetX.toFixed(1);
@@ -946,11 +949,13 @@
 
       // Update both rolling marbles
       const c = crevasses[currentCrevasseIdx];
+      const bridgesBalanced = Math.abs(bridgeLengthA - bridgeLengthB) <= 0.6;
       let anyFell = false;
       for (const m of marbles) {
         if (!m.rolling) continue;
         const bp = m.laneX < 0 ? bridgePlatformA : bridgePlatformB;
         const onBridge =
+          bridgesBalanced &&
           m.mesh.position.z < c.startZ &&
           m.mesh.position.z >= bp.minZ &&
           m.mesh.position.x >= bp.minX &&
