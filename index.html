@@ -712,8 +712,8 @@
     scene.add(marbleB);
 
     const marbles = [
-      { mesh: marbleA, laneX: -1.8, vel: new THREE.Vector3(), rolling: false, reached: false },
-      { mesh: marbleB, laneX: 1.8, vel: new THREE.Vector3(), rolling: false, reached: false }
+      { mesh: marbleA, laneX: -1.8, speed: 5.8, weaveAmp: 0.45, weaveFreq: 4.5, vel: new THREE.Vector3(), rolling: false, reached: false },
+      { mesh: marbleB, laneX: 1.8, speed: 7.2, weaveAmp: 0.25, weaveFreq: 6.0, vel: new THREE.Vector3(), rolling: false, reached: false }
     ];
     let marblesTransported = 0;
     const totalMarbles = 3;
@@ -735,7 +735,7 @@
       resetMarble();
       for (const m of marbles) {
         m.rolling = true;
-        m.vel.set(0, 0, -4.2);
+        m.vel.set(0, 0, -m.speed);
       }
     }
     resetMarble();
@@ -973,6 +973,7 @@
           m.vel.y -= 18 * dt;
         }
 
+        m.vel.x = Math.sin(elapsed * m.weaveFreq + m.laneX) * m.weaveAmp;
         m.mesh.position.addScaledVector(m.vel, dt);
         m.mesh.rotation.x -= (m.vel.z * dt) / 0.28;
 
