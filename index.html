@@ -229,6 +229,34 @@
     .thimble.highlight {
       box-shadow: 0 0 0 2px #ffd166, 0 0 16px rgba(255, 209, 102, 0.55);
     }
+
+    #victory-screen {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 18, 32, 0.88);
+      backdrop-filter: blur(12px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #e8f4fc;
+      z-index: 100;
+      text-align: center;
+      padding: 24px;
+    }
+    #victory-screen.visible { display: flex; }
+    #victory-screen h2 { font-size: 32px; color: #ffd166; margin-bottom: 10px; letter-spacing: 0.05em; }
+    #victory-screen p { font-size: 16px; color: #cfe8f7; max-width: 440px; margin-bottom: 22px; line-height: 1.5; }
+    #victory-screen button {
+      padding: 10px 24px;
+      border-radius: 10px;
+      border: 1px solid #ffd166;
+      background: rgba(255, 209, 102, 0.2);
+      color: #ffd166;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -242,6 +270,12 @@
     </div>
   </div>
   <div id="status">Respawned at Starting Point</div>
+
+  <div id="victory-screen">
+    <h2>ULTIMATE MICROMETER MASTER!</h2>
+    <p>You transported every marble across the Final Alpine Icefield, evaded all hazards, and reached the Final Mountain Exit.</p>
+    <button onclick="location.reload()">Play Again</button>
+  </div>
 
   <div id="tutorial-banner">
     <strong>Micrometer Tutorial</strong>
@@ -590,6 +624,22 @@
 
     scene.add(startCamp);
 
+    // --- Final Mountain Exit (unlocks after transporting every marble) ---
+    const exitGate = new THREE.Group();
+    exitGate.position.set(0, 0.14, -35.5);
+    const exitArch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.6, 0.16, 10, 24, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x4cc9f0, emissive: 0x0a2a42, roughness: 0.3 })
+    );
+    exitArch.position.y = 1.4;
+    exitGate.add(exitArch);
+    const exitBeacon = new THREE.PointLight(0x4cc9f0, 0, 14);
+    exitBeacon.position.set(0, 1.8, 0);
+    exitGate.add(exitBeacon);
+    scene.add(exitGate);
+    let exitUnlocked = false;
+    const victoryScreen = document.getElementById('victory-screen');
+
     // --- Distant Alpine Mountain Peaks ---
     for (let i = 0; i < 18; i++) {
       const angle = (i / 18) * Math.PI * 2;
@@ -877,6 +927,12 @@
         respawn();
       }
 
+      // Final Mountain Exit check
+      if (exitUnlocked && !levelComplete && player.position.distanceTo(exitGate.position) < 2.1) {
+        levelComplete = true;
+        victoryScreen.classList.add('visible');
+      }
+
       // Trailing Shadow Hazard: activates after 3 seconds
       if (!levelComplete) {
         playerTrail.push(player.position.clone());
@@ -1050,13 +1106,14 @@
           setTimeout(() => tutorialBanner.classList.add('done'), 4000);
           setTimeout(resetMarble, 1200);
         } else {
-          levelComplete = true;
+          exitUnlocked = true;
+          exitBeacon.intensity = 3.5;
+          exitArch.material.emissive.setHex(0x1b6ca8);
           shadowHazard.visible = false;
-          showStatus('Final Alpine Icefield Complete! Master of the Glacier!');
+          showStatus('All marbles transported! Reach the Final Mountain Exit!');
           thimbleDial.classList.remove('highlight');
-          tutorialBanner.innerHTML = '<strong>Victory!</strong>Final Alpine Icefield conquered!';
+          tutorialBanner.innerHTML = '<strong>Exit Unlocked!</strong>Walk into the glowing Mountain Exit!';
           tutorialBanner.classList.remove('done');
-          setTimeout(() => tutorialBanner.classList.add('done'), 4000);
         }
       }
 
