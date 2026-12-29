@@ -653,12 +653,24 @@
 
     let shadowDelay = 3.0;
     let levelComplete = false;
+    let obstacleSpawnTimer = 1.8;
     const playerTrail = [];
+    const shadowObstacles = [];
+    const obstacleGeo = new THREE.ConeGeometry(0.38, 1.1, 6);
+    const obstacleMat = new THREE.MeshStandardMaterial({
+      color: 0x3c096c,
+      emissive: 0x240046,
+      roughness: 0.35
+    });
+
     function resetShadow() {
       shadowDelay = 3.0;
+      obstacleSpawnTimer = 1.8;
       playerTrail.length = 0;
       shadowHazard.position.set(startPos.x, startPos.y, startPos.z + 2.5);
       shadowHazard.visible = false;
+      for (const ob of shadowObstacles) scene.remove(ob);
+      shadowObstacles.length = 0;
     }
     resetShadow();
 
@@ -844,8 +856,30 @@
         } else {
           shadowHazard.visible = true;
           const targetPos = playerTrail.length > 25 ? playerTrail[0] : player.position;
-          shadowHazard.position.lerp(targetPos, Math.min(1, 2.8 * dt));
+          shadowHazard.position.lerp(targetPos, Math.min(1, 3.1 * dt));
           shadowAura.rotation.z += 2.5 * dt;
+
+          // Periodically drop shadow-spike obstacles along the retraced path
+          obstacleSpawnTimer -= dt;
+          if (obstacleSpawnTimer <= 0) {
+            obstacleSpawnTimer = 1.8;
+            const spike = new THREE.Mesh(obstacleGeo, obstacleMat);
+            spike.position.set(shadowHazard.position.x, shadowHazard.position.y - 0.15, shadowHazard.position.z);
+            spike.castShadow = true;
+            scene.add(spike);
+            shadowObstacles.push(spike);
+            if (shadowObstacles.length > 6) {
+              const old = shadowObstacles.shift();
+              scene.remove(old);
+            }
+          }
+
+          for (const ob of shadowObstacles) {
+            if (ob.position.distanceTo(player.position) < 0.85) {
+              velocity.z += 4.5;
+              showStatus('Hit shadow spike! Keep moving!');
+            }
+          }
 
           if (shadowHazard.position.distanceTo(player.position) < 0.9) {
             showStatus('Caught by the trailing shadow!');
