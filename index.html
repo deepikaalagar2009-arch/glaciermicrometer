@@ -947,6 +947,14 @@
       }
       posAttr.needsUpdate = true;
 
+      // Unstable bridge sections: subtle wobble & warning tint when unbalanced or during cornice cycles
+      const anyCorniceFalling = cornices.some((co) => co.state === 'falling');
+      const unstable = !bridgesBalanced || anyCorniceFalling;
+      const wobble = unstable ? Math.sin(elapsed * 22) * 0.06 : Math.sin(elapsed * 3) * 0.015;
+      bridgeMeshA.rotation.z = wobble;
+      bridgeMeshB.rotation.z = -wobble;
+      bridgeMat.color.setHex(unstable ? 0xffb3c1 : 0x7fd4f5);
+
       // Update both rolling marbles
       const c = crevasses[currentCrevasseIdx];
       const bridgesBalanced = Math.abs(bridgeLengthA - bridgeLengthB) <= 0.6;
